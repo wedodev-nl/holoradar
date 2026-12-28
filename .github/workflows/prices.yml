@@ -1,0 +1,24 @@
+name: Update prices
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '23 21 * * *'
+permissions:
+  contents: write
+concurrency: prices
+jobs:
+  prices:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch the previous prices
+        run: |
+          mkdir -p /tmp/p
+          if git fetch -q --depth 1 origin prices; then for f in prices.json op.json; do git show FETCH_HEAD:$f > /tmp/p/$f || rm -f /tmp/p/$f; done; fi
+      - run: python3 tools/prices.py /tmp/p
+      - name: Store on a separate branch without history
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -q --orphan prices-new && git rm -rfq . && cp /tmp/p/*.json . && git add *.json && git commit -qm "Update prices" && git push -qf origin HEAD:prices

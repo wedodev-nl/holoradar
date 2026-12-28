@@ -1,0 +1,25 @@
+name: Build card index
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: index
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: pip install -q numpy opencv-python-headless aiohttp
+      - name: Prepare the price list and earlier measurements
+        run: |
+          mkdir -p /tmp/prices /tmp/cache
+          if git fetch -q --depth 1 origin prices; then git show FETCH_HEAD:op.json > /tmp/prices/op.json; else python3 tools/prices.py /tmp/prices; fi
+          cp cache/features.npz /tmp/cache/
+      - run: python -u tools/build_index.py
+      - run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          cp /tmp/cache/features.npz cache/ && git add data cache && git diff --cached --quiet || (git commit -qm "Update card index" && git pull -q --rebase && git push -q)
